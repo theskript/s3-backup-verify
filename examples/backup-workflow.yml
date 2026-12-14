@@ -1,0 +1,30 @@
+name: Scheduled backup
+
+on:
+  schedule:
+    - cron: '17 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    env:
+      BACKUP_TARGET: s3://${{ vars.BACKUP_BUCKET }}/nightly/site
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install .
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_BACKUP_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Back up
+        run: s3-backup-verify backup ./data "$BACKUP_TARGET"
+      - name: Verify
+        run: s3-backup-verify verify ./data "$BACKUP_TARGET"
